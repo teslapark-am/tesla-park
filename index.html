@@ -301,7 +301,12 @@ if (q && catalogLoaded && !matches.length) {
   const code=p.part_number||p.code||p.sku;if(code){const e=document.createElement('p');e.textContent=code;detail.append(e);}
   const price=document.createElement('div');price.className='product-price';
   const amount=p.price_amd??p.price;
-  price.textContent=amount!==null&&amount!==undefined&&amount!==''&&Number.isFinite(Number(amount))?new Intl.NumberFormat('hy-AM').format(Number(amount))+' ֏':t.priceAsk;
+const discount = Number(p.discount_price);
+if (discount > 0 && discount < Number(amount)) {
+  price.innerHTML = `<span style="text-decoration:line-through;color:#888;font-size:16px">${Number(amount).toLocaleString('hy-AM')} ֏</span> <span style="color:#c90019;font-weight:bold">${discount.toLocaleString('hy-AM')} ֏</span>`;
+} else {
+  price.textContent = amount !== null && amount !== undefined && amount !== '' && Number.isFinite(Number(amount)) ? Number(amount).toLocaleString('hy-AM') + ' ֏' : t.priceAsk;
+}
   detail.append(price);
   const links=document.createElement('div');links.className='product-links';
   const phone=document.createElement('a');phone.href='tel:+37499030328';phone.textContent=t.call;links.append(phone);
