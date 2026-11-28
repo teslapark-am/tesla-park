@@ -102,7 +102,7 @@ status("Մուտքն արգելված է");
 }
 async function load(){
 const {data,error}=await db.from("products")
-.select("id,name,model,part_number,description,price,image_url,availability")
+.select("id,name,model,part_number,description,price,discount_price,image_url,availability")
 .order("created_at",{ascending:false});
 if(error){status(error.message);return}
 items=data||[];
