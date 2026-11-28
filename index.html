@@ -293,7 +293,7 @@ if (q && catalogLoaded && !matches.length) {
   const amount=p.price_amd??p.price;
 const discount = Number(p.discount_price);
 if (discount > 0 && discount < Number(amount)) {
-  price.innerHTML = `<span style="text-decoration:line-through;color:#888;font-size:16px">${Number(amount).toLocaleString('hy-AM')} ֏</span> <span style="color:#c90019;font-weight:bold">${discount.toLocaleString('hy-AM')} ֏</span>`;
+price.innerHTML = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;"><span style="background:#c90019;color:white;padding:5px 9px;border-radius:5px;font-size:13px;font-weight:bold;">${({hy:'ԶԵՂՉ',ru:'СКИДКА',en:'SALE'}[lang]||'ԶԵՂՉ')} −${Math.round((1-discount/Number(amount))*100)}%</span><span style="color:#c90019;text-decoration:line-through;font-size:18px;">${Number(amount).toLocaleString('hy-AM')} ֏</span></div><span style="display:inline-block;background:#c90019;color:white;padding:10px 18px;border-radius:10px;font-size:28px;font-weight:900;">${discount.toLocaleString('hy-AM')} ֏</span>`;
 } else {
   price.textContent = amount !== null && amount !== undefined && amount !== '' && Number.isFinite(Number(amount)) ? Number(amount).toLocaleString('hy-AM') + ' ֏' : t.priceAsk;
 }
