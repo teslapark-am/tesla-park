@@ -138,7 +138,7 @@ main section, main article, main .card {
 <main>
 <section class="top-search" aria-label="TESLA PARK search"><div class="top-search-inner"><h2 id="search-heading">Գտեք պահեստամասը</h2><p id="search-subheading">Փնտրեք անվանումով կամ պահեստամասի կոդով</p>    <div class="catalog-controls">
       <label class="sr-only" for="part-search">Search parts</label>
-<div class="search-input-wrap"><input id="part-search" type="search" placeholder="Փնտրել պահեստամաս..." autocomplete="off" onkeydown="if(event.key==='Enter')renderProducts()"><button type="button" onclick="renderProducts()" style="background:#c90019;color:white;border:0;border-radius:10px;padding:12px;font-size:14px;font-weight:bold;cursor:pointer;">Որոնել</button></div>
+<div class="search-input-wrap"><input id="part-search" type="search" placeholder="Փնտրել պահեստամաս..." autocomplete="off" oninput="if(!this.value.trim())renderProducts()" onkeydown="if(event.key==='Enter')renderProducts()"><button type="button" onclick="renderProducts()" style="background:#c90019;color:white;border:0;border-radius:10px;padding:12px;font-size:14px;font-weight:bold;cursor:pointer;">Որոնել</button></div>
       <select id="model-filter" aria-label="Filter by model" onchange="renderProducts()">
         <option value="all" data-i18n="allModels">Բոլոր մոդելները</option>
         <option value="3">Model 3 Highland</option>
