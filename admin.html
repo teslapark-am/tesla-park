@@ -44,6 +44,7 @@ button{background:#c90019;color:white;border:0;font-weight:bold;cursor:pointer}
 <input id="part_number" placeholder="Part Number">
 <textarea id="description" placeholder="Նկարագրություն"></textarea>
 <input id="price" type="number" min="0" placeholder="Գին (դրամ)">
+ <input id="discount_price" type="number" min="0" placeholder="Զեղչված գին (դրամ)">
 <label>Ընտրել նկար գալերեայից</label>
 <input id="image_file" type="file" accept="image/*">
 <input id="image_url" type="hidden">
@@ -69,7 +70,7 @@ const db = supabase.createClient(
 );
 const adminId = "93b1b49f-e852-4db4-b0c7-e8875d52e547";
 const el = id => document.getElementById(id);
-const fields = ["name","model","part_number","description","price","image_url","availability"];
+const fields = ["name","model","part_number","description","price","discount_price","image_url","availability"];
 let items = [];
 let editing = null;
 function status(text){el("status").textContent=text}
@@ -120,6 +121,16 @@ if(!p.name||!p.model){
 status("Լրացրու անվանումը և մոդելը");return
 }
 p.price=p.price===""?null:Number(p.price);
+ p.discount_price = p.discount_price === "" ? null : Number(p.discount_price);
+
+if (p.discount_price !== null &&
+    (!Number.isFinite(p.discount_price) ||
+    p.discount_price <= 0 ||
+    p.price === null ||
+    p.discount_price >= p.price)) {
+  status("Սխալ զեղչված գին");
+  return;
+}
 if(p.price!==null&&(!Number.isFinite(p.price)||p.price<0)){
 status("Սխալ գին");return
 }const file = el("image_file").files[0];
