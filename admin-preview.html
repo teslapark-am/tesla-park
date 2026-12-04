@@ -1,0 +1,270 @@
+ <!DOCTYPE html>
+<html lang="hy">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>TESLA PARK ADMIN</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f4f4;font-family:Arial,sans-serif;color:#222}
+header{background:#c90019;color:white;text-align:center;padding:22px;font-size:24px;font-weight:bold}
+main{max-width:800px;margin:auto;padding:16px}
+section{background:white;padding:20px;border-radius:12px;margin-bottom:16px}
+input,select,textarea,button{width:100%;padding:13px;margin:6px 0;font-size:16px;border:1px solid #ddd;border-radius:8px}
+button{background:#c90019;color:white;border:0;font-weight:bold;cursor:pointer}
+.secondary{background:#333}
+.product{padding:15px;border:1px solid #ddd;border-radius:10px;margin:10px 0}
+.product img{width:100px;height:80px;object-fit:contain}
+[hidden]{display:none!important}
+#status{white-space:pre-wrap}
+#photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.photo-tile{border:1px solid #ddd;border-radius:10px;padding:8px;min-width:0}
+.photo-tile img{width:100%;height:120px;object-fit:contain}
+.photo-tile button{font-size:13px;padding:8px}
+#photoCount{font-size:14px;color:#555}
+</style>
+</head>
+<body>
+<header>TESLA PARK | ADMIN</header>
+<main>
+<p id="status"></p>
+<section id="login">
+<h2>Մուտք</h2>
+<input id="email" type="email" placeholder="Էլ. հասցե">
+<input id="password" type="password" placeholder="Գաղտնաբառ">
+<button onclick="signIn()">Մուտք գործել</button>
+</section>
+<div id="panel" hidden>
+<button class="secondary" onclick="signOut()">Դուրս գալ</button>
+<section>
+<h2 id="formTitle">Ավելացնել ապրանք</h2>
+<input id="name" placeholder="Ապրանքի անվանում">
+<input id="model" list="models" placeholder="Tesla մոդել">
+<datalist id="models">
+<option value="Model 3 Highland">
+<option value="Model Y Juniper">
+</datalist>
+<input id="part_number" placeholder="Part Number">
+<textarea id="description" placeholder="Նկարագրություն"></textarea>
+<input id="price" type="number" min="0" placeholder="Գին (դրամ)">
+ <input id="discount_price" type="number" min="0" placeholder="Զեղչված գին (դրամ)">
+<label>Ընտրել նկարներ գալերեայից (մինչև 10)</label>
+<input id="image_file" type="file" accept="image/*" multiple>
+<p id="photoCount">0 / 10</p><div id="photos"></div>
+<p>Առաջին նկարը հիմնականն է։ Փոփոխությունները պահպանվում են ապրանքը պահպանելիս։</p>
+<input id="image_url" type="hidden">
+<select id="availability">
+<option value="Առկա է">Առկա է</option>
+<option value="Առկա չէ">Առկա չէ</option>
+<option value="Պատվերով">Պատվերով</option>
+</select>
+<button onclick="saveProduct()">Պահպանել ապրանքը</button>
+<button class="secondary" onclick="resetForm()">Մաքրել դաշտերը</button>
+</section>
+<section>
+<h2>Ապրանքներ</h2>
+<input id="search" placeholder="Որոնել ապրանք կամ կոդ" oninput="render()">
+<div id="products"></div>
+</section>
+</div>
+</main>
+<script>
+const db = supabase.createClient(
+"https://cytlfzxwvlmwuqwtyawg.supabase.co",
+"sb_publishable_i4tniJ6aVEvJsj724QCKfw_mABttPIT"
+);
+const adminId = "93b1b49f-e852-4db4-b0c7-e8875d52e547";
+const el = id => document.getElementById(id);
+const fields = ["name","model","part_number","description","price","discount_price","image_url","availability"];
+let items = [];
+let editing = null;
+let photos = [];
+let busy = false;
+function clearPhotos(){
+  photos.forEach(p=>{if(p.file) URL.revokeObjectURL(p.url)});
+  photos=[]; el("image_file").value=""; renderPhotos();
+}
+function renderPhotos(){
+  el("photoCount").textContent=photos.length+" / 10";
+  const root=el("photos"); root.replaceChildren();
+  photos.forEach((p,i)=>{
+    const tile=document.createElement("div"); tile.className="photo-tile";
+    const img=document.createElement("img"); img.src=p.url; img.alt="Ապրանքի նկար "+(i+1);
+    const main=document.createElement("button"); main.type="button";
+    main.textContent=i===0?"Հիմնական նկար":"Դարձնել հիմնական"; main.disabled=i===0;
+    main.onclick=()=>{if(busy)return; photos.unshift(photos.splice(i,1)[0]);renderPhotos()};
+    const remove=document.createElement("button"); remove.type="button";remove.className="secondary";remove.textContent="Հեռացնել";
+    remove.onclick=()=>{if(busy)return;const [old]=photos.splice(i,1);if(old.file)URL.revokeObjectURL(old.url);renderPhotos()};
+    tile.append(img,main,remove);root.append(tile);
+  });
+}
+el("image_file").addEventListener("change",()=>{
+  if(busy)return;
+  const files=Array.from(el("image_file").files);
+  el("image_file").value="";
+  if(photos.length+files.length>10){status("Առավելագույնը 10 նկար։ Հեռացրու ավելորդ նկարները կամ ընտրիր ավելի քիչ։");return}
+  for(const file of files){
+    if(!file.type.startsWith("image/")){status("Ընտրիր միայն նկարներ");return}
+  }
+  files.forEach(file=>photos.push({file,url:URL.createObjectURL(file)}));
+  renderPhotos();status("");
+});
+function status(text){el("status").textContent=text}
+async function signIn(){
+const {error}=await db.auth.signInWithPassword({
+email:el("email").value.trim(),
+password:el("password").value
+});
+el("password").value="";
+if(error){status(error.message);return}
+await init();
+}
+async function signOut(){
+if(busy)return;
+resetForm();
+await db.auth.signOut();
+items=[];
+editing=null;
+await init();
+}
+async function init(){
+const {data}=await db.auth.getUser();
+const allowed=data.user?.id===adminId;
+el("login").hidden=allowed;
+el("panel").hidden=!allowed;
+if(allowed){status("");await load()}
+else if(data.user){
+await db.auth.signOut();
+status("Մուտքն արգելված է");
+}
+}
+async function load(){
+const {data,error}=await db.from("products")
+.select("id,name,model,part_number,description,price,discount_price,image_url,image_urls,availability")
+.order("created_at",{ascending:false});
+if(error){status(error.message);return}
+items=data||[];
+render();
+}
+function resetForm(){
+if(busy)return;
+clearPhotos();
+editing=null;
+fields.forEach(f=>el(f).value="");
+el("image_file").value="";el("availability").value="Առկա է";
+el("formTitle").textContent="Ավելացնել ապրանք";
+}
+async function saveProduct(){
+if(busy)return;
+const p={};
+fields.forEach(f=>p[f]=el(f).value.trim());
+if(!p.name||!p.model){
+status("Լրացրու անվանումը և մոդելը");return
+}
+p.price=p.price===""?null:Number(p.price);
+ p.discount_price = p.discount_price === "" ? null : Number(p.discount_price);
+
+if (p.discount_price !== null &&
+    (!Number.isFinite(p.discount_price) ||
+    p.discount_price <= 0 ||
+    p.price === null ||
+    p.discount_price >= p.price)) {
+  status("Սխալ զեղչված գին");
+  return;
+}
+if(p.price!==null&&(!Number.isFinite(p.price)||p.price<0)){
+status("Սխալ գին");return
+}
+if(photos.length>10){status("Առավելագույնը 10 նկար");return}
+busy=true;
+const controls=Array.from(document.querySelectorAll("#panel input,#panel textarea,#panel select,#panel button"));
+const states=controls.map(c=>c.disabled);controls.forEach(c=>c.disabled=true);
+let saved=false;
+try{
+const urls=[];
+for(let i=0;i<photos.length;i++){
+  const photo=photos[i];
+  if(photo.file && !photo.uploadedUrl){
+    status("Նկարի վերբեռնում՝ "+(i+1)+" / "+photos.length);
+    const path=crypto.randomUUID()+"-"+photo.file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+    const {error}=await db.storage.from("product-images").upload(path,photo.file);
+    if(error)throw new Error("Նկարի վերբեռնման սխալ: "+error.message);
+    photo.uploadedUrl=db.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+  }
+  urls.push(photo.uploadedUrl||photo.url);
+}
+p.image_urls=urls;
+p.image_url=urls[0]||"";
+const query=editing
+?db.from("products").update(p).eq("id",editing)
+:db.from("products").insert(p);
+const {data,error}=await query.select("id");
+if(error){status(error.message);return}
+if(!data?.length){status("Ապրանքը չի պահպանվել");return}
+saved=true;
+}catch(error){status(error.message||"Պահպանման սխալ");}
+finally{busy=false;controls.forEach((c,i)=>c.disabled=states[i]);}
+if(saved){resetForm();await load();status("Ապրանքը պահպանված է");}
+}
+function editProduct(p){
+if(busy)return;
+clearPhotos();
+const urls=Array.isArray(p.image_urls)?p.image_urls.filter(Boolean):[];
+// Keep legacy primary image first, including edits made by the old admin.
+photos=[...new Set([p.image_url,...urls].filter(Boolean))].map(url=>({url}));
+renderPhotos();
+editing=p.id;
+fields.forEach(f=>{
+if(f==="availability"&&!Array.from(el(f).options).some(o=>o.value===p[f])&&p[f]){
+el(f).add(new Option(p[f],p[f]));
+}
+el(f).value=p[f]??"";
+});
+el("formTitle").textContent="Խմբագրել ապրանքը";
+window.scrollTo({top:0,behavior:"smooth"});
+}
+async function deleteProduct(p){
+if(busy)return;
+if(!confirm("Ջնջե՞լ "+p.name+" ապրանքը"))return;
+const {data,error}=await db.from("products").delete().eq("id",p.id).select("id");
+if(error){status(error.message);return}
+if(!data?.length){status("Ապրանքը չի ջնջվել");return}
+if(editing===p.id)resetForm();
+await load();
+status("Ապրանքը ջնջված է");
+}
+function render(){
+const root=el("products");
+root.replaceChildren();
+const q=el("search").value.toLowerCase();
+items.filter(p=>[p.name,p.model,p.part_number].join(" ").toLowerCase().includes(q)).forEach(p=>{
+const card=document.createElement("div");
+card.className="product";
+if(p.image_url){
+const img=document.createElement("img");
+img.src=p.image_url;
+card.append(img);
+}
+const title=document.createElement("h3");
+title.textContent=p.name;
+card.append(title);
+const info=document.createElement("p");
+info.textContent=[p.model,p.part_number,p.price==null?"Գինը նշված չէ":p.price+" ֏",p.availability].join(" | ");
+card.append(info);
+const edit=document.createElement("button");
+edit.textContent="Խմբագրել";
+edit.onclick=()=>editProduct(p);
+const del=document.createElement("button");
+del.className="secondary";
+del.textContent="Ջնջել";
+del.onclick=()=>deleteProduct(p);
+card.append(edit,del);
+root.append(card);
+});
+}
+init();
+</script>
+</body>
+</html>
