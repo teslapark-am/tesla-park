@@ -367,6 +367,46 @@ async function loadCatalog(){
   const data=await response.json();if(Array.isArray(data))catalogProducts=data;
  }catch(e){document.getElementById('catalog-empty').textContent='Catalog unavailable';console.info('Catalog not available yet');}
  catalogLoaded=true;renderProducts();
+  const schema = document.createElement('script');
+schema.type = 'application/ld+json';
+schema.textContent = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "ItemList",
+  "name": "TESLA PARK",
+  "itemListElement": catalogProducts.map((p, i) => {
+    const product = {
+      "@type": "Product",
+      "name": productName(p, 'hy'),
+      "sku": p.part_number || p.code || p.sku || undefined,
+      "image": photosOf(p),
+      "description": p.description || undefined
+    };
+    const price = actualPrice(p);
+    const stock = String(p.availability || '').trim();
+    if (Number.isFinite(price) && price > 0) {
+      product.offers = {
+        "@type": "Offer",
+        "price": price,
+        "priceCurrency": "AMD",
+        "seller": {
+          "@type": "Organization",
+          "name": "TESLA PARK"
+        }
+      };
+      if (/^(առկա է|в наличии|in stock)$/i.test(stock)) {
+        product.offers.availability = "https://schema.org/InStock";
+      } else if (/^(առկա չէ|нет в наличии|out of stock)$/i.test(stock)) {
+        product.offers.availability = "https://schema.org/OutOfStock";
+      }
+    }
+    return {
+      "@type": "ListItem",
+      "position": i + 1,
+      "item": product
+    };
+  })
+});
+document.head.appendChild(schema);
 }
 function quickSearch(term){document.getElementById('part-search').value=term;renderProducts();document.getElementById('products').scrollIntoView({behavior:'smooth',block:'start'});}
 function openPhotoSearch(){const lang=document.getElementById('language').value;const copy={hy:['Որոնում նկարով','Նկարով ավտոմատ ճանաչումը դեռ պատրաստ չէ։ Կարող եք պահեստամասի լուսանկարն ուղարկել WhatsApp-ով՝ ճշտելու համար։','Փակել'],ru:['Поиск по фото','Автоматическое распознавание по фото пока недоступно. Отправьте фотографию детали в WhatsApp для уточнения.','Закрыть'],en:['Search by photo','Automatic photo matching is not available yet. Send a part photo through WhatsApp for help identifying it.','Close']};const t=copy[lang]||copy.hy;const d=document.getElementById('photo-dialog');document.getElementById('photo-title').textContent=t[0];document.getElementById('photo-info').textContent=t[1];d.querySelector('button').textContent=t[2];d.showModal();}
