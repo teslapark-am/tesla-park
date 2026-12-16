@@ -337,11 +337,11 @@ detail.append(links);
 const cartBtn = document.createElement('button');
 cartBtn.type = 'button';
 cartBtn.className = 'tp-add-cart';
-cartBtn.textContent = ({
-  hy: 'Ավելացնել զամբյուղում',
+cartBtn.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h2l3 12h11l3-9H6"/><circle cx="9" cy="20" r="1"/><circle cx="19" cy="20" r="1"/></svg>' + ({
+  hy: 'Զամբյուղ',
   ru: 'В корзину',
   en: 'Add to cart'
-})[lang] || 'Ավելացնել զամբյուղում';
+})[lang] || '';
 cartBtn.onclick = (e) => {
   e.preventDefault();
   e.stopPropagation();
@@ -433,15 +433,23 @@ loadCatalog();
 <style>
 .tp-add-cart{
   width:100%;
-  margin-top:10px;
-  padding:12px;
-  background:#b71920;
-  color:white;
-  border:0;
+  margin-top:8px;
+  padding:8px 4px;
+  min-height:38px;
+  background:#fff;
+  color:#b71920;
+  border:1px solid #b71920;
   border-radius:8px;
-  font-size:15px;
-  font-weight:700;
+  font-size:13px;
+  font-weight:600;
   cursor:pointer;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+}
+.tp-add-cart:active{
+  background:#fff0f0;
 }
 #tp-cart-toggle{
   position:relative;
