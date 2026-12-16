@@ -342,7 +342,11 @@ cartBtn.textContent = ({
   ru: 'В корзину',
   en: 'Add to cart'
 })[lang] || 'Ավելացնել զամբյուղում';
-cartBtn.onclick = () => tpAddToCart(p.id);
+cartBtn.onclick = (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  tpAddToCart(p.id);
+};
 detail.append(cartBtn);const more=document.createElement('button');more.className='more';more.textContent=ui[lang][0];detail.append(more);card.append(detail);card.onclick=e=>{if(!e.target.closest('a'))showDetail(p,detail,lang)};
 grid.append(card);
 
