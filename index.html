@@ -334,7 +334,16 @@ if (p.description) {
 }
 
 detail.append(links);
-const more=document.createElement('button');more.className='more';more.textContent=ui[lang][0];detail.append(more);card.append(detail);card.onclick=e=>{if(!e.target.closest('a'))showDetail(p,detail,lang)};
+const cartBtn = document.createElement('button');
+cartBtn.type = 'button';
+cartBtn.className = 'tp-add-cart';
+cartBtn.textContent = ({
+  hy: 'Ավելացնել զամբյուղում',
+  ru: 'В корзину',
+  en: 'Add to cart'
+})[lang] || 'Ավելացնել զամբյուղում';
+cartBtn.onclick = () => tpAddToCart(p.id);
+detail.append(cartBtn);const more=document.createElement('button');more.className='more';more.textContent=ui[lang][0];detail.append(more);card.append(detail);card.onclick=e=>{if(!e.target.closest('a'))showDetail(p,detail,lang)};
 grid.append(card);
 
 if (q) {
@@ -415,6 +424,239 @@ const previousSetLanguage=setLanguage;
 setLanguage=function(lang){previousSetLanguage(lang);updateSearchLabels();};
 setLanguage(initialLanguage);
 loadCatalog();
+</script>
+ 
+<style>
+.tp-add-cart{
+  width:100%;
+  margin-top:10px;
+  padding:12px;
+  background:#b71920;
+  color:white;
+  border:0;
+  border-radius:8px;
+  font-size:15px;
+  font-weight:700;
+  cursor:pointer;
+}
+#tp-cart-toggle{
+  position:fixed;
+  right:16px;
+  bottom:20px;
+  z-index:9998;
+  background:#b71920;
+  color:white;
+  border:0;
+  border-radius:30px;
+  padding:14px 20px;
+  font-size:17px;
+  box-shadow:0 3px 15px #0003;
+}
+#tp-cart-panel{
+  position:fixed;
+  inset:0;
+  z-index:9999;
+  background:#fff;
+  color:#222;
+  padding:20px;
+  overflow-y:auto;
+}
+#tp-cart-panel[hidden]{
+  display:none!important;
+}
+.tp-cart-row{
+  display:flex;
+  gap:12px;
+  padding:16px 0;
+  border-bottom:1px solid #ddd;
+}
+.tp-cart-row img{
+  width:85px;
+  height:85px;
+  object-fit:contain;
+}
+.tp-cart-row button{
+  padding:7px 12px;
+  margin:5px;
+  border:1px solid #ddd;
+  border-radius:6px;
+  background:#fff;
+}
+#tp-cart-order{
+  width:100%;
+  padding:15px;
+  background:#168a4b;
+  color:white;
+  border:0;
+  border-radius:9px;
+  font-size:16px;
+  font-weight:bold;
+}
+</style>
+
+<button id="tp-cart-toggle" type="button"
+onclick="tpOpenCart()">🛒 0</button>
+
+<div id="tp-cart-panel" hidden>
+  <button type="button" onclick="tpCloseCart()"
+  style="float:right;font-size:25px;border:0;background:none">×</button>
+  <h2 id="tp-cart-title"></h2>
+  <div id="tp-cart-items"></div>
+  <h3 id="tp-cart-total"></h3>
+  <button id="tp-cart-order" type="button"
+  onclick="tpSendCart()"></button>
+</div>
+
+<script>
+let tpCart = Object.create(null);
+try {
+  const saved = JSON.parse(localStorage.getItem('teslapark_cart') || '{}');
+  Object.entries(saved || {}).forEach(([id,q])=>{
+    if(Number.isInteger(q) && q>0) tpCart[id]=q;
+  });
+} catch(e){}
+
+function tpText(hy,ru,en){
+  return ({hy,ru,en})[document.documentElement.lang] || hy;
+}
+
+function tpSaveCart(){
+  try {
+    localStorage.setItem('teslapark_cart',JSON.stringify(tpCart));
+  } catch(e){}
+  document.getElementById('tp-cart-toggle').textContent =
+    '🛒 '+Object.values(tpCart).reduce((a,b)=>a+b,0);
+}
+
+function tpAddToCart(id){
+  tpCart[id]=(tpCart[id] || 0)+1;
+  tpSaveCart();
+  tpOpenCart();
+}
+
+function tpChangeCart(id,n){
+  tpCart[id]=(tpCart[id] || 0)+n;
+  if(tpCart[id]<=0) delete tpCart[id];
+  tpSaveCart();
+  tpRenderCart();
+}
+
+function tpPrice(p){
+  const a=Number(p.price_amd ?? p.price);
+  const d=Number(p.discount_price);
+  return d>0 && d<a ? d : a;
+}
+
+function tpAvailable(p){
+  return /^(առկա է|в наличии|in stock)$/i.test(
+    String(p.availability || '').trim()
+  );
+}
+
+function tpOpenCart(){
+  document.getElementById('tp-cart-panel').hidden=false;
+  tpRenderCart();
+}
+
+function tpCloseCart(){
+  document.getElementById('tp-cart-panel').hidden=true;
+}
+
+function tpRenderCart(){
+  const items=document.getElementById('tp-cart-items');
+  items.replaceChildren();
+  let total=0;
+  let valid=catalogLoaded && Object.keys(tpCart).length>0;
+
+  document.getElementById('tp-cart-title').textContent =
+    tpText('Իմ զամբյուղը','Моя корзина','My cart');
+
+  document.getElementById('tp-cart-order').textContent =
+    tpText('Պատվիրել WhatsApp-ով','Заказать через WhatsApp','Order via WhatsApp');
+
+  if(!Object.keys(tpCart).length){
+    items.textContent=tpText('Զամբյուղը դատարկ է','Корзина пуста','Cart is empty');
+  }
+
+  Object.entries(tpCart).forEach(([id,q])=>{
+    const p=catalogProducts.find(x=>String(x.id)===id);
+    const row=document.createElement('div');
+    row.className='tp-cart-row';
+    const info=document.createElement('div');
+    info.style.flex='1';
+
+    if(p){
+      const img=document.createElement('img');
+      const url=productImage(p);
+      if(url){
+        img.src=url;
+        row.append(img);
+      }
+      const name=document.createElement('strong');
+      name.textContent=productName(p,document.documentElement.lang);
+      info.append(name);
+
+      const code=document.createElement('p');
+      code.textContent=p.part_number || p.code || p.sku || '';
+      info.append(code);
+
+      const price=document.createElement('p');
+      const amount=tpPrice(p);
+      const ok=tpAvailable(p) && Number.isFinite(amount) && amount>0;
+      price.textContent=ok
+        ? (amount*q).toLocaleString()+' ֏'
+        : tpText('Ճշտել առկայությունը կամ գինը','Уточнить наличие или цену','Confirm availability or price');
+      info.append(price);
+      if(ok) total+=amount*q;
+      else valid=false;
+    }else{
+      valid=false;
+      info.textContent=tpText('Ապրանքը հասանելի չէ կամ դեռ բեռնվում է','Товар недоступен или загружается','Product unavailable or loading');
+    }
+
+    const minus=document.createElement('button');
+    minus.textContent='−';
+    minus.onclick=()=>tpChangeCart(id,-1);
+
+    const plus=document.createElement('button');
+    plus.textContent='+';
+    plus.onclick=()=>tpChangeCart(id,1);
+
+    const remove=document.createElement('button');
+    remove.textContent='×';
+    remove.onclick=()=>tpChangeCart(id,-q);
+
+    info.append(document.createElement('br'),minus,String(q),plus,remove);
+    row.append(info);
+    items.append(row);
+  });
+
+  document.getElementById('tp-cart-total').textContent =
+    tpText('Ընդհանուր՝ ','Итого: ','Total: ')+total.toLocaleString()+' ֏';
+
+  document.getElementById('tp-cart-order').disabled=!valid;
+  document.getElementById('tp-cart-order').style.opacity=valid?'1':'0.5';
+}
+
+function tpSendCart(){
+  let text='TESLA PARK\n';
+  let total=0;
+  if(!catalogLoaded || !Object.keys(tpCart).length) return;
+
+  for(const [id,q] of Object.entries(tpCart)){
+    const p=catalogProducts.find(x=>String(x.id)===id);
+    if(!p || !tpAvailable(p) || !Number.isFinite(tpPrice(p)) || tpPrice(p)<=0) return;
+    const sum=tpPrice(p)*q;
+    total+=sum;
+    text+='\n'+productName(p,document.documentElement.lang)
+      +'\nOEM: '+(p.part_number || p.code || p.sku || '')
+      +'\n× '+q+' = '+sum+' AMD\n';
+  }
+  text+='\n'+tpText('Ընդհանուր՝ ','Итого: ','Total: ')+total+' AMD';
+  window.open('https://wa.me/37499030328?text='+encodeURIComponent(text),'_blank','noopener');
+}
+
+tpSaveCart();
 </script>
 </body>
 </html>
