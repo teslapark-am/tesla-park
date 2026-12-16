@@ -440,17 +440,38 @@ loadCatalog();
   cursor:pointer;
 }
 #tp-cart-toggle{
-  position:fixed;
-  right:16px;
-  bottom:20px;
-  z-index:9998;
-  background:#b71920;
-  color:white;
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex-shrink:0;
+  width:38px;
+  height:42px;
+  background:transparent;
+  color:#171717;
   border:0;
-  border-radius:30px;
-  padding:14px 20px;
-  font-size:17px;
-  box-shadow:0 3px 15px #0003;
+  padding:0;
+  cursor:pointer;
+}
+#tp-cart-toggle svg{
+  width:28px;
+  height:28px;
+}
+#tp-cart-toggle span{
+  position:absolute;
+  top:0;
+  right:-3px;
+  min-width:19px;
+  height:19px;
+  padding:0 4px;
+  border-radius:20px;
+  background:#c90019;
+  color:#fff;
+  font-size:11px;
+  font-weight:700;
+  display:flex;
+  align-items:center;
+  justify-content:center;
 }
 #tp-cart-panel{
   position:fixed;
@@ -524,14 +545,25 @@ function tpSaveCart(){
   try {
     localStorage.setItem('teslapark_cart',JSON.stringify(tpCart));
   } catch(e){}
-  document.getElementById('tp-cart-toggle').textContent =
-    '🛒 '+Object.values(tpCart).reduce((a,b)=>a+b,0);
+const btn = document.getElementById('tp-cart-toggle');
+const count = Object.values(tpCart).reduce((a,b)=>a+b,0);
+btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h3l3 13h11l3-10H6"/><circle cx="9" cy="21" r="1"/><circle cx="19" cy="21" r="1"/></svg><span>${count}</span>`;
+btn.setAttribute('aria-label',tpText('Զամբյուղ','Корзина','Cart'));
+const topContact = document.querySelector('.top-contact');
+if(topContact && btn.parentElement !== topContact){
+  const wa = topContact.querySelector('.whatsapp');
+  topContact.insertBefore(btn,wa);
+}
 }
 
 function tpAddToCart(id){
   tpCart[id]=(tpCart[id] || 0)+1;
   tpSaveCart();
-  tpOpenCart();
+  const notice = document.createElement('div');
+notice.textContent = tpText('✓ Ավելացվեց զամբյուղում','✓ Добавлено в корзину','✓ Added to cart');
+notice.style.cssText = 'position:fixed;top:85px;left:50%;transform:translateX(-50%);background:#168a4b;color:white;padding:12px 20px;border-radius:10px;z-index:10000;white-space:nowrap;font-size:14px;font-weight:bold;box-shadow:0 4px 15px #0002';
+document.body.append(notice);
+setTimeout(()=>notice.remove(),2000);
 }
 
 function tpChangeCart(id,n){
@@ -566,13 +598,15 @@ function tpRenderCart(){
   const items=document.getElementById('tp-cart-items');
   items.replaceChildren();
   let total=0;
+  let savings=0;
   let valid=catalogLoaded && Object.keys(tpCart).length>0;
+  const money=n=>n.toLocaleString()+' ֏';
 
   document.getElementById('tp-cart-title').textContent =
     tpText('Իմ զամբյուղը','Моя корзина','My cart');
 
-  document.getElementById('tp-cart-order').textContent =
-    tpText('Պատվիրել WhatsApp-ով','Заказать через WhatsApp','Order via WhatsApp');
+  const order=document.getElementById('tp-cart-order');
+  order.textContent=tpText('Պատվիրել WhatsApp-ով','Заказать через WhatsApp','Order via WhatsApp');
 
   if(!Object.keys(tpCart).length){
     items.textContent=tpText('Զամբյուղը դատարկ է','Корзина пуста','Cart is empty');
@@ -582,60 +616,131 @@ function tpRenderCart(){
     const p=catalogProducts.find(x=>String(x.id)===id);
     const row=document.createElement('div');
     row.className='tp-cart-row';
+    row.style.cssText='display:flex;gap:14px;padding:16px;margin:12px 0;border:1px solid #ddd;border-radius:14px;background:#fff;align-items:flex-start';
+
     const info=document.createElement('div');
-    info.style.flex='1';
+    info.style.cssText='flex:1;min-width:0';
 
-    if(p){
-      const img=document.createElement('img');
-      const url=productImage(p);
-      if(url){
-        img.src=url;
-        row.append(img);
-      }
-      const name=document.createElement('strong');
-      name.textContent=productName(p,document.documentElement.lang);
-      info.append(name);
-
-      const code=document.createElement('p');
-      code.textContent=p.part_number || p.code || p.sku || '';
-      info.append(code);
-
-      const price=document.createElement('p');
-      const amount=tpPrice(p);
-      const ok=tpAvailable(p) && Number.isFinite(amount) && amount>0;
-      price.textContent=ok
-        ? (amount*q).toLocaleString()+' ֏'
-        : tpText('Ճշտել առկայությունը կամ գինը','Уточнить наличие или цену','Confirm availability or price');
-      info.append(price);
-      if(ok) total+=amount*q;
-      else valid=false;
-    }else{
-      valid=false;
-      info.textContent=tpText('Ապրանքը հասանելի չէ կամ դեռ բեռնվում է','Товар недоступен или загружается','Product unavailable or loading');
+    function addText(text,style){
+      const el=document.createElement('div');
+      el.textContent=text;
+      el.style.cssText=style;
+      info.append(el);
+      return el;
     }
 
-    const minus=document.createElement('button');
-    minus.textContent='−';
-    minus.onclick=()=>tpChangeCart(id,-1);
+    if(p){
+      const url=productImage(p);
+      if(url){
+        const img=document.createElement('img');
+        img.src=url;
+        img.style.cssText='width:90px;height:90px;object-fit:contain;border-radius:8px';
+        row.append(img);
+      }
 
-    const plus=document.createElement('button');
-    plus.textContent='+';
-    plus.onclick=()=>tpChangeCart(id,1);
+      addText(productName(p,document.documentElement.lang),'font-size:16px;font-weight:700;margin-bottom:6px');
+      addText(p.model || '','font-size:13px;color:#555;margin-bottom:5px');
+      addText(p.part_number || p.code || p.sku || '','font-size:13px;color:#555;margin-bottom:10px');
 
-    const remove=document.createElement('button');
-    remove.textContent='×';
-    remove.onclick=()=>tpChangeCart(id,-q);
+      const original=Number(p.price_amd ?? p.price);
+      const amount=tpPrice(p);
+      const available=tpAvailable(p);
+      const ok=available && Number.isFinite(amount) && amount>0;
 
-    info.append(document.createElement('br'),minus,String(q),plus,remove);
+      if(Number.isFinite(amount) && amount>0){
+        if(original>amount){
+          const percent=Math.round((original-amount)/original*100);
+
+          addText(tpText('ԶԵՂՉ','СКИДКА','SALE')+' −'+percent+'%','display:table;background:#c90019;color:white;padding:5px 9px;border-radius:6px;font-size:12px;font-weight:700;margin-bottom:7px');
+
+          addText(money(original),'color:#c90019;text-decoration:line-through;font-size:15px;font-weight:600');
+
+          addText(money(amount),'display:table;background:#c90019;color:white;padding:7px 12px;border-radius:8px;font-size:21px;font-weight:800;margin:6px 0');
+
+          if(ok) savings+=(original-amount)*q;
+        }else{
+          addText(money(amount),'font-size:20px;font-weight:800;color:#222');
+        }
+      }else{
+        addText(tpText('Ճշտել գինը','Уточнить цену','Confirm price'),'color:#b71920;font-size:14px');
+      }
+
+      addText(
+        available
+          ? tpText('Առկա է','В наличии','In stock')
+          : tpText('Ճշտել առկայությունը','Уточнить наличие','Confirm availability'),
+        'font-size:13px;font-weight:700;margin:8px 0;color:'+(available?'#168a4b':'#b71920')
+      );
+
+      if(ok){
+        total+=amount*q;
+        if(q>1){
+          addText(tpText('Գումարը՝ ','Сумма: ','Subtotal: ')+money(amount*q),'font-size:15px;font-weight:700;margin:8px 0');
+        }
+      }else{
+        valid=false;
+      }
+    }else{
+      valid=false;
+      addText(tpText('Ապրանքը հասանելի չէ կամ դեռ բեռնվում է','Товар недоступен или загружается','Product unavailable or loading'),'color:#b71920');
+    }
+
+    const controls=document.createElement('div');
+    controls.style.cssText='display:flex;align-items:center;gap:8px;margin-top:12px';
+
+    function control(label,action){
+      const b=document.createElement('button');
+      b.type='button';
+      b.textContent=label;
+      b.style.cssText='width:34px;height:34px;border:1px solid #ddd;border-radius:8px;background:#f5f5f5;color:#222;font-size:18px;margin:0';
+      b.onclick=action;
+      return b;
+    }
+
+    const qty=document.createElement('strong');
+    qty.textContent=q;
+
+    const remove=control('×',()=>tpChangeCart(id,-q));
+    remove.style.color='#c90019';
+    remove.style.marginLeft='auto';
+    remove.setAttribute('aria-label',tpText('Հեռացնել','Удалить','Remove'));
+
+    controls.append(
+      control('−',()=>tpChangeCart(id,-1)),
+      qty,
+      control('+',()=>tpChangeCart(id,1)),
+      remove
+    );
+
+    info.append(controls);
     row.append(info);
     items.append(row);
   });
 
-  document.getElementById('tp-cart-total').textContent =
-    tpText('Ընդհանուր՝ ','Итого: ','Total: ')+total.toLocaleString()+' ֏';
+  const summary=document.getElementById('tp-cart-total');
+  summary.replaceChildren();
+  summary.style.cssText='background:#f5f5f5;padding:16px;border-radius:12px;font-size:20px;margin:16px 0';
 
-  document.getElementById('tp-cart-order').disabled=!valid;
-  document.getElementById('tp-cart-order').style.opacity=valid?'1':'0.5';
+  const sum=document.createElement('div');
+  sum.textContent=tpText('Ընդհանուր՝ ','Итого: ','Total: ')+money(total);
+  summary.append(sum);
+
+  if(savings>0){
+    const saved=document.createElement('div');
+    saved.textContent=tpText('Դուք խնայում եք՝ ','Вы экономите: ','You save: ')+money(savings);
+    saved.style.cssText='color:#168a4b;font-size:15px;font-weight:700;margin-top:10px';
+    summary.append(saved);
+  }
+
+  if(!valid && Object.keys(tpCart).length){
+    const warning=document.createElement('div');
+    warning.textContent=tpText('Որոշ ապրանքների գինը կամ առկայությունը պետք է ճշտել','Уточните цену или наличие некоторых товаров','Confirm price or availability of some items');
+    warning.style.cssText='font-size:13px;color:#b71920;margin-top:10px';
+    summary.append(warning);
+  }
+
+  order.disabled=!valid;
+  order.style.opacity=valid?'1':'0.5';
 }
 
 function tpSendCart(){
