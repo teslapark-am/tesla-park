@@ -149,4 +149,5 @@ const sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n' +
   '\n</urlset>';
 
 await fs.writeFile('sitemap.xml', sitemap);
+await fs.writeFile('sitemap.txt', urls.join('\n') + '\n');
 console.log(`Generated ${products.length} product pages`);
