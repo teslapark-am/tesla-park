@@ -365,7 +365,9 @@ if (q) {
 
   if (url) {
     const thumb = document.createElement('img');
-    thumb.src = url;
+    thumb.loading = 'lazy';
+thumb.decoding = 'async';
+thumb.src = url;
     thumb.style.cssText = 'width:85px;height:85px;object-fit:contain;';
     item.append(thumb);
   }
