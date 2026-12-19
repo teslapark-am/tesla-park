@@ -188,8 +188,28 @@ for(let i=0;i<photos.length;i++){
   const photo=photos[i];
   if(photo.file && !photo.uploadedUrl){
     status("Նկարի վերբեռնում՝ "+(i+1)+" / "+photos.length);
-    const path=crypto.randomUUID()+"-"+photo.file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
-    const {error}=await db.storage.from("product-images").upload(path,photo.file);
+ const bitmap = await createImageBitmap(photo.file);
+const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+const canvas = document.createElement("canvas");
+canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+const ctx = canvas.getContext("2d");
+ctx.fillStyle = "#ffffff";
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+bitmap.close();
+
+const compressed = await new Promise((resolve, reject) => {
+  canvas.toBlob(blob => {
+    if (blob) resolve(blob);
+    else reject(new Error("Նկարի սեղմման սխալ"));
+  }, "image/jpeg", 0.80);
+});
+
+const path = crypto.randomUUID() + ".jpg";
+const {error} = await db.storage.from("product-images").upload(path, compressed, {
+  contentType: "image/jpeg"
+});
     if(error)throw new Error("Նկարի վերբեռնման սխալ: "+error.message);
     photo.uploadedUrl=db.storage.from("product-images").getPublicUrl(path).data.publicUrl;
   }
