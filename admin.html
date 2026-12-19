@@ -285,68 +285,98 @@ root.append(card);
 });
 }
 init();
- async function testCompressOldImage(){
-  const {data,error}=await db.storage
-    .from("product-images")
-    .list("",{limit:100});
+ async function optimizeOldImages(){
+  const bucket=db.storage.from("product-images");
+  const {data:files,error:fe}=await bucket.list("",{limit:1000});
+  if(fe) throw fe;
 
-  if(error) throw error;
+  const {data:products,error:pe}=await db.from("products")
+    .select("id,image_url,image_urls");
+  if(pe) throw pe;
 
-  const file=data.find(f=>
-    f.metadata?.size>500000 &&
-    /\.(png|jpe?g)$/i.test(f.name)
+  const candidates=new Map(
+    files.filter(f=>f.metadata?.size>500000 &&
+      /\.(png|jpe?g)$/i.test(f.name) &&
+      !f.name.startsWith("optimized-"))
+    .map(f=>[bucket.getPublicUrl(f.name).data.publicUrl,f])
   );
 
-  if(!file){
-    alert("Մեծ նկար չի գտնվել");
-    return;
-  }
+  const converted=new Map();
+  let count=0;
 
-  const {data:original,error:err}=await db.storage
-    .from("product-images").download(file.name);
+  async function convert(url){
+    if(converted.has(url)) return converted.get(url);
+    const file=candidates.get(url);
+    if(!file) return url;
 
-  if(err) throw err;
+    const {data:original,error}=await bucket.download(file.name);
+    if(error) throw error;
 
-  const bitmap=await createImageBitmap(original);
-  const scale=Math.min(1,1200/Math.max(bitmap.width,bitmap.height));
-  const canvas=document.createElement("canvas");
-  canvas.width=Math.max(1,Math.round(bitmap.width*scale));
-  canvas.height=Math.max(1,Math.round(bitmap.height*scale));
-  const ctx=canvas.getContext("2d");
-  ctx.fillStyle="#ffffff";
-  ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-  bitmap.close();
+    const bitmap=await createImageBitmap(original);
+    const scale=Math.min(1,1200/Math.max(bitmap.width,bitmap.height));
+    const canvas=document.createElement("canvas");
+    canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+    canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+    const ctx=canvas.getContext("2d");
+    ctx.fillStyle="#ffffff";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+    bitmap.close();
 
-  const blob=await new Promise((resolve,reject)=>
-    canvas.toBlob(b=>b?resolve(b):reject(new Error("Compression failed")),"image/jpeg",0.8)
-  );
-
-  const {error:uploadError}=await db.storage
-    .from("product-images")
-    .upload("test-"+crypto.randomUUID()+".jpg",blob,{
-      contentType:"image/jpeg"
+    const blob=await new Promise((resolve,reject)=>{
+      canvas.toBlob(b=>b?resolve(b):reject(new Error("Compression error")),"image/jpeg",0.80);
     });
 
-  if(uploadError) throw uploadError;
+    if(blob.size>=original.size) return url;
 
-  alert(Math.round(original.size/1024)+" KB → "+
-    Math.round(blob.size/1024)+" KB");
+    const path="optimized-"+crypto.randomUUID()+".jpg";
+    const {error:ue}=await bucket.upload(path,blob,{
+      contentType:"image/jpeg"
+    });
+    if(ue) throw ue;
+
+    const newUrl=bucket.getPublicUrl(path).data.publicUrl;
+    converted.set(url,newUrl);
+    count++;
+    return newUrl;
+  }
+
+  for(const p of products){
+    const main=await convert(p.image_url);
+    const urls=Array.isArray(p.image_urls)
+      ? await Promise.all(p.image_urls.map(convert))
+      : p.image_urls;
+
+    if(main!==p.image_url ||
+       JSON.stringify(urls)!==JSON.stringify(p.image_urls)){
+      const {data,error}=await db.from("products")
+        .update({image_url:main,image_urls:urls})
+        .eq("id",p.id).select("id");
+      if(error) throw error;
+      if(!data?.length) throw new Error("Update failed");
+    }
+    btn.textContent="Մշակված նկարներ՝ "+count;
+  }
+
+  alert("Ավարտված է։ Սեղմված նկարներ՝ "+count);
+  await load();
 }
 
-const testBtn=document.createElement("button");
-testBtn.textContent="Փորձարկել նկարի սեղմումը";
-testBtn.onclick=async()=>{
-  testBtn.disabled=true;
+const btn=document.createElement("button");
+btn.textContent="Օպտիմալացնել հին նկարները";
+btn.onclick=async()=>{
+  if(!confirm("Սկսե՞լ նկարների օպտիմալացումը")) return;
+  btn.disabled=true;
   try{
-    await testCompressOldImage();
+    await optimizeOldImages();
   }catch(e){
     alert(e.message);
   }finally{
-    testBtn.disabled=false;
+    btn.disabled=false;
+    btn.textContent="Օպտիմալացնել հին նկարները";
   }
 };
-document.body.append(testBtn);
+document.body.append(btn);
 </script>
 </body>
 </html>
