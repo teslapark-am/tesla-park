@@ -309,7 +309,7 @@ if (q && catalogLoaded && !matches.length) {
   const card=document.createElement('article');card.className='product-item';
   const url=productImage(p);const image=document.createElement(url?'img':'div');
   image.className=url?'product-image':'product-image-placeholder';
-  if(url){image.src=url;image.alt=productName(p,lang);image.loading='lazy';image.onerror=()=>{image.replaceWith(Object.assign(document.createElement('div'),{className:'product-image-placeholder',textContent:'TESLA PARK'}));};}
+  if(url){image.loading='lazy';image.decoding='async';image.src=url;image.alt=productName(p,lang);image.loading='lazy';image.onerror=()=>{image.replaceWith(Object.assign(document.createElement('div'),{className:'product-image-placeholder',textContent:'TESLA PARK'}));};}
   else image.textContent='TESLA PARK';const wrap=document.createElement('div');wrap.className='image-wrap';wrap.append(image);const n=photosOf(p).length;if(n>1){const badge=document.createElement('span');badge.className='photo-count';badge.textContent='▧ '+n;wrap.append(badge)}card.append(wrap);
   const detail=document.createElement('div');detail.className='product-details';
   const title=document.createElement('h3');title.textContent=productName(p,lang);detail.append(title);
