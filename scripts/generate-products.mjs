@@ -67,7 +67,8 @@ for (const p of products) {
     url,
     image: images,
     description: desc || `${name} ${model} ${code}`,
-    ...(code ? { sku: code } : {})
+  sku: String(id),
+...(code ? { mpn: String(code) } : {})
   };
 
   if (validPrice) {
